@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+storage/trees/*.json
+storage/metadata/*.json
+storage/pdfs/*
+!storage/*/.gitkeep
+data/private/
+*.pdf
+!data/sample_pdfs/*.pdf
+evaluation_results/

@@ -1,0 +1,9 @@
+[
+  {
+    "pdf": "data/sample_pdfs/your_paper.pdf",
+    "category": "research_paper",
+    "question": "Replace with a question whose answer is on known pages",
+    "reference_answer": "Replace with the correct answer written by you",
+    "relevant_pages": [4, 5]
+  }
+]
