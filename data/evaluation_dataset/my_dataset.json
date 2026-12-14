@@ -1,0 +1,76 @@
+[
+  {
+    "pdf": "data/sample_pdfs/transformer_architecture_notes.pdf",
+    "category": "research_paper",
+    "question": "Why does Scaled Dot-Product Attention divide by sqrt(d_k), and how many heads does the base Multi-Head Attention use?",
+    "reference_answer": "It divides by sqrt(d_k) to prevent large dot products from pushing the softmax function into regions with extremely small gradients. Base Multi-Head Attention uses h = 8 parallel heads with d_k = d_v = 64 and d_model = 512.",
+    "relevant_pages": [
+      2
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/transformer_architecture_notes.pdf",
+    "category": "research_paper",
+    "question": "What optimizer parameters, warmup steps, and dropout rate were used during Transformer training?",
+    "reference_answer": "Training used the Adam optimizer with beta_1 = 0.9, beta_2 = 0.98, epsilon = 1e-9, warmup_steps = 4000, residual dropout P_drop = 0.1, and label smoothing epsilon_ls = 0.1.",
+    "relevant_pages": [
+      4
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/transformer_architecture_notes.pdf",
+    "category": "research_paper",
+    "question": "What BLEU scores did the Transformer achieve on WMT 2014 English-to-German and English-to-French, and what happened with h = 1 head?",
+    "reference_answer": "The Big Transformer achieved 28.4 BLEU on WMT 2014 English-to-German and 41.8 BLEU on English-to-French. Single-head attention (h = 1) degraded BLEU by 0.9 points compared to h = 8.",
+    "relevant_pages": [
+      5
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/transformer_architecture_notes.pdf",
+    "category": "research_paper",
+    "question": "What is the main computational limitation of standard self-attention for long documents?",
+    "reference_answer": "Standard full self-attention incurs O(n^2) memory and computational complexity with respect to sequence length n, limiting context window scaling on very long documents.",
+    "relevant_pages": [
+      6
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/aurora_cloud_annual_report.pdf",
+    "category": "report",
+    "question": "What were Aurora Cloud's FY2025 GAAP gross margin, Adjusted EBITDA, and R&D investment?",
+    "reference_answer": "GAAP Gross Margin was 76.4%, Non-GAAP Adjusted EBITDA was $68.2 million (16.5% margin), and R&D investment totaled $94.1 million (22.8% of revenue).",
+    "relevant_pages": [
+      2
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/aurora_cloud_annual_report.pdf",
+    "category": "report",
+    "question": "How much cash did Aurora Cloud hold at year-end, and what are the terms of its Senior Term Loan?",
+    "reference_answer": "Aurora Cloud held $245.0 million in cash, cash equivalents, and marketable securities. Its $90.0 million Senior Term Loan bears interest at SOFR + 2.25% and matures in October 2029.",
+    "relevant_pages": [
+      3
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/aurora_cloud_annual_report.pdf",
+    "category": "report",
+    "question": "What supply chain lead times and compliance certifications are noted in the Risk Factors section?",
+    "reference_answer": "Specialized accelerator supply lead times are 18 to 24 weeks. Aurora Cloud maintains SOC 2 Type II, ISO 27001, and HIPAA attestations and completed EU AI Act transparency readiness audits.",
+    "relevant_pages": [
+      4
+    ]
+  },
+  {
+    "pdf": "data/sample_pdfs/aurora_cloud_annual_report.pdf",
+    "category": "report",
+    "question": "Compare Aurora Cloud's FY2025 total revenue and Adjusted EBITDA margin against its FY2026 guidance.",
+    "reference_answer": "FY2025 total revenue was $412.6 million with a 16.5% Adjusted EBITDA margin, whereas FY2026 guidance projects $530.0 million to $545.0 million in revenue and a 19.0% Adjusted EBITDA margin.",
+    "relevant_pages": [
+      1,
+      2,
+      5
+    ]
+  }
+]

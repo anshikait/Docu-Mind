@@ -1,0 +1,261 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connectivity test doc (read-only ping)
+    match /test/connection {
+      allow get: if isVerifiedOwnerOrSignedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwnerOrSignedIn() {
+      return isSignedIn();
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function parentDocExists(userId, docId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/documents/$(docId))
+        && get(/databases/$(database)/documents/users/$(userId)/documents/$(docId)).data.ownerId == userId;
+    }
+
+    // --------------------------------------------------------- validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() <= 160
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedDocument(data, userId, docId) {
+      return data.keys().hasAll([
+          'doc_id', 'ownerId', 'doc_name', 'doc_type',
+          'num_pages', 'n_nodes', 'structure_source', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'doc_id', 'ownerId', 'doc_name', 'doc_type', 'description',
+          'num_pages', 'n_nodes', 'structure_source', 'custom_rules',
+          'createdAt', 'updatedAt'
+        ])
+        && data.doc_id is string && data.doc_id == docId && isValidId(data.doc_id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.doc_name is string && data.doc_name.size() >= 1 && data.doc_name.size() <= 260
+        && data.doc_type is string && data.doc_type.size() <= 32
+        && data.doc_type in ['research_paper', 'academic_notes', 'report', 'manual', 'other']
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && data.num_pages is number && data.num_pages >= 1 && data.num_pages <= 5000
+        && data.n_nodes is number && data.n_nodes >= 1 && data.n_nodes <= 5000
+        && data.structure_source is string && data.structure_source.size() <= 40
+        && (!('custom_rules' in data) || (data.custom_rules is string && data.custom_rules.size() <= 4000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTreeNode(data, userId, docId, nodeId) {
+      return data.keys().hasAll([
+          'node_id', 'doc_id', 'ownerId', 'parent_id', 'order',
+          'title', 'level', 'start_page', 'end_page',
+          'text_start_page', 'text_end_page', 'summary', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'node_id', 'doc_id', 'ownerId', 'parent_id', 'order',
+          'title', 'level', 'start_page', 'end_page',
+          'text_start_page', 'text_end_page', 'summary', 'text', 'createdAt'
+        ])
+        && data.node_id is string && data.node_id == nodeId && nodeId.size() <= 64 && isValidId(nodeId)
+        && data.doc_id is string && data.doc_id == docId && isValidId(data.doc_id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.parent_id is string && data.parent_id.size() <= 64
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.title is string && data.title.size() <= 300
+        && data.level is number && data.level >= 1 && data.level <= 10
+        && data.start_page is number && data.start_page >= 1
+        && data.end_page is number && data.end_page >= 1
+        && data.text_start_page is number && data.text_start_page >= 1
+        && data.text_end_page is number && data.text_end_page >= 1
+        && data.summary is string && data.summary.size() <= 2000
+        && data.text is string && data.text.size() <= 120000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentPage(data, userId, docId) {
+      return data.keys().hasAll(['page_num', 'doc_id', 'ownerId', 'text', 'createdAt'])
+        && data.keys().hasOnly(['page_num', 'doc_id', 'ownerId', 'text', 'createdAt'])
+        && data.page_num is number && data.page_num >= 1 && data.page_num <= 5000
+        && data.doc_id is string && data.doc_id == docId && isValidId(data.doc_id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.text is string && data.text.size() <= 30000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, docId, messageId) {
+      return data.keys().hasAll(['message_id', 'doc_id', 'ownerId', 'role', 'content', 'seq', 'createdAt'])
+        && data.keys().hasOnly(['message_id', 'doc_id', 'ownerId', 'role', 'content', 'sources', 'meta', 'seq', 'createdAt'])
+        && data.message_id is string && data.message_id == messageId && isValidId(data.message_id)
+        && data.doc_id is string && data.doc_id == docId && isValidId(data.doc_id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.role is string && data.role.size() <= 16 && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() <= 50000
+        && (!('sources' in data) || (
+          data.sources is list
+          && data.sources.size() <= 30
+          && (data.sources.size() == 0 || data.sources[0] is map)
+        ))
+        && (!('meta' in data) || data.meta is map)
+        && data.seq is number && data.seq >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEvalRun(data, userId, runId) {
+      return data.keys().hasAll([
+          'run_id', 'ownerId', 'k', 'question_count',
+          'tree_recall', 'vector_recall', 'report_md', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'run_id', 'ownerId', 'k', 'question_count',
+          'tree_recall', 'vector_recall', 'tree_correctness', 'vector_correctness',
+          'tree_faithfulness', 'vector_faithfulness', 'report_md', 'createdAt'
+        ])
+        && data.run_id is string && data.run_id == runId && isValidId(data.run_id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.k is number && data.k >= 1 && data.k <= 50
+        && data.question_count is number && data.question_count >= 1 && data.question_count <= 1000
+        && data.tree_recall is number
+        && data.vector_recall is number
+        && (!('tree_correctness' in data) || data.tree_correctness is number)
+        && (!('vector_correctness' in data) || data.vector_correctness is number)
+        && (!('tree_faithfulness' in data) || data.tree_faithfulness is number)
+        && (!('vector_faithfulness' in data) || data.vector_faithfulness is number)
+        && data.report_md is string && data.report_md.size() <= 60000
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------- collection rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /documents/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidSavedDocument(incoming(), userId, docId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidSavedDocument(incoming(), userId, docId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().doc_id == existing().doc_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['custom_rules', 'doc_type', 'description', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+
+        match /nodes/{nodeId} {
+          allow get: if isValidId(userId) && isValidId(docId) && isValidId(nodeId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(docId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(docId)
+            && isValidId(nodeId)
+            && isOwner(userId)
+            && isValidTreeNode(incoming(), userId, docId, nodeId)
+            && incoming().createdAt == request.time
+            && parentDocExists(userId, docId);
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(docId) && isValidId(nodeId) && isOwner(userId);
+        }
+
+        match /pages/{pageId} {
+          allow get: if isValidId(userId) && isValidId(docId) && isValidId(pageId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(docId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(docId)
+            && isValidId(pageId)
+            && isOwner(userId)
+            && isValidDocumentPage(incoming(), userId, docId)
+            && incoming().createdAt == request.time
+            && parentDocExists(userId, docId);
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(docId) && isValidId(pageId) && isOwner(userId);
+        }
+
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(docId) && isValidId(messageId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(docId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(docId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && isValidChatMessage(incoming(), userId, docId, messageId)
+            && incoming().createdAt == request.time
+            && parentDocExists(userId, docId);
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(docId) && isValidId(messageId) && isOwner(userId);
+        }
+      }
+
+      match /eval_runs/{runId} {
+        allow get: if isValidId(userId) && isValidId(runId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && isValidEvalRun(incoming(), userId, runId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(runId) && isOwner(userId);
+      }
+    }
+  }
+}

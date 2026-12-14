@@ -1,73 +1,113 @@
-# Vectorless-RAG · DocuMind
+# DocuMind — Vectorless RAG
 
-A **PageIndex-inspired**, fully self-controlled vectorless RAG system: build a hierarchical tree of a PDF,
-let an LLM *reason over the tree* to pick sections, and answer with section and page citations.
-No embeddings, no vector database, no PageIndex/OpenAI API.
+A **PageIndex-inspired vectorless RAG** research workspace built with **React**, **Express**, **TypeScript**, **Firebase (Auth & Firestore)**, and the **Gemini API**.
 
+Instead of splitting PDFs into flat vector chunks, DocuMind organizes each PDF into a **hierarchical concept tree**, lets Gemini reason over the tree structure to locate relevant sections, streams cited answers, and jumps directly to the referenced pages.
+
+```text
+PDF -> pdfjs-dist (page text + fonts + embedded TOC) -> optional Gemini OCR fallback
+    -> TreeBuilder (embedded TOC | font heuristics | LLM outline | page groups)
+    -> Hierarchical Concept Tree (nodes, page spans, summaries, text)
+    -> Query analysis -> LLM tree search (+ expert routing rules)
+    -> Streamed answer + clickable page citations + traversal trace
 ```
-PDF -> PyMuPDF (text + fonts + page map) -> structure (embedded TOC | font headings | LLM outline | page groups)
-    -> tree JSON (node_id, title, pages, summary, text) -> query analysis (rewrite + route)
-    -> LLM tree search (+ expert rules) -> node text retrieval -> grounded, cited answer (+ refinement loop)
-```
 
-## Quick start
+## Features
+
+- **Three-Pane Research Reader:**
+  - **Left Sidebar:** Switch between **Files**, live **Tree** (section hierarchy), and **Chats**, upload PDFs, load sample research papers, or filter your library.
+  - **Center PDF Reader:** Multi-tab PDF workspace with zoom controls, page navigation, active concept-path breadcrumbs, and automatic Firestore text fallback if the local PDF cache resets.
+  - **Right Assistant & Concept Tree Map:**
+    - **Ask:** Streaming answers with collapsible **tree traversal trace** (*how* sections were chosen without vector embeddings) and clickable numbered page citations.
+    - **Tree Map:** Interactive visual concept hierarchy showing section summaries, page ranges, matched search nodes, and one-click *Ask about concept* / *Summarize branch* actions.
+    - **Summaries & Details:** Document/section summaries plus persisted per-document expert routing rules.
+- **Firebase Authentication & Private Persistence:** Google Sign-In gates access; uploaded document metadata, tree nodes, extracted page text, chat threads, custom rules, and evaluation runs are saved per user in **Cloud Firestore** under `users/{uid}/...` with hardened `firestore.rules`.
+- **Scanned PDF OCR Fallback:** Automatically extracts text page-by-page using Gemini multimodal PDF ingestion when a scanned PDF has little or no selectable text.
+- **Evaluation Lab (Tree RAG vs. Vector RAG):** Benchmark hierarchical tree retrieval against dense cosine-similarity chunking (`gemini-embedding-2`) on `data/evaluation_dataset/my_dataset.json`, producing `evaluation_results/results.csv` and `evaluation_results/report.md` with Recall@K, Precision@K, MRR, citation accuracy/grounding, LLM-judged correctness/faithfulness, latency, and token usage.
+
+## Quick Start (Localhost)
+
+### Prerequisites
+- **Node.js 20+**
+- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey)
+
+### Setup & Run
 ```bash
-git clone https://github.com/<you>/Vectorless-RAG && cd Vectorless-RAG
-pip install -r requirements.txt
-cp .env.example .env          # add GEMINI_API_KEY (or HF_TOKEN); never commit .env
-streamlit run app/streamlit_app.py
+npm install
+cp .env.example .env
 ```
-Colab: open `notebooks/00_colab_quickstart.ipynb` (keys via Colab Secrets).
-Python:
-```python
-from src.pipeline import VectorlessRAG
-rag = VectorlessRAG()                      # provider from .env; or VectorlessRAG(get_llm("huggingface"))
-tree = rag.index("paper.pdf")              # cached by file hash
-res = rag.ask(tree, "Explain self-attention")
-print(res.answer, res.sources)
-```
-API backend: `uvicorn api.main:app --reload`. Tests: `pytest` (offline, uses a fake LLM).
 
-## Layout
+Edit `.env` and add your Gemini API key:
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-4-hydrogen
+EMBEDDING_MODEL=gemini-embedding-2
+```
+
+Start the development server (runs both Express API and React/Vite UI on port `3000`):
+```bash
+npm run dev
+```
+
+Open **http://localhost:3000** in your browser and sign in with Google.
+
+### Useful Scripts
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start Express + Vite dev server on port 3000 |
+| `npm run build` | Build the production React bundle into `dist/` |
+| `npm start` | Start production server (`NODE_ENV=production tsx server.ts`) |
+| `npm run lint` | Run TypeScript typechecking (`tsc --noEmit`) |
+| `npm run eval` | Run the CLI Tree RAG vs. Vector RAG evaluation benchmark |
+
+## Project Layout
+
 | Path | Role |
 |---|---|
-| `src/ingestion` | PDF loading (page text, font info, optional OCR), heading detection |
-| `src/indexing` | tree schema, builder, JSON storage |
-| `src/retrieval` | query analysis, LLM tree search, expert rules, node retriever |
-| `src/generation` | grounded answer + citations + sufficiency check |
-| `src/llm` | `BaseLLM` + Gemini and Hugging Face clients (swap with `get_llm`) |
-| `src/evaluation` | metrics, vector-RAG baseline, evaluator + report |
-| `app/` | Streamlit UI · `api/` FastAPI backend |
+| `client/src/App.tsx` | Three-pane workspace shell, multi-tab state, Firebase Auth & Firestore sync |
+| `client/src/components/` | `DocumentWorkspace`, `ConceptTreeExplorer`, `PdfPagePreview`, `EvaluationLab`, `LoginScreen`, `ErrorBoundary` |
+| `client/src/services/firestoreService.ts` | Per-user Firestore CRUD for documents, tree nodes, page text, chats, and eval runs |
+| `client/src/firebase.ts` | Firebase App, Auth, Firestore initialization & authenticated fetch helper |
+| `server.ts` | Express API server, SSE streaming endpoints, static/Vite middleware |
+| `server/auth/firebaseAuth.ts` | Server-side Firebase ID token verification (`verifyIdToken`) |
+| `server/ingestion/` | `pdfLoader.ts` (`pdfjs-dist` text/fonts/TOC) & `structureExtractor.ts` |
+| `server/indexing/` | `treeBuilder.ts` (parallel classification & summarization), `schema.ts`, `treeStorage.ts` |
+| `server/retrieval/` | `treeSearch.ts`, `nodeRetriever.ts`, `expertRules.ts` |
+| `server/generation/` | `answerGenerator.ts` (grounded Markdown answers, citations, streaming) |
+| `server/evaluation/` | `evaluator.ts`, `vectorBaseline.ts`, `metrics.ts` |
+| `data/sample_pdfs/` | Built-in sample research & report PDFs |
+| `data/evaluation_dataset/` | `my_dataset.json` ground-truth questions and verified `relevant_pages` |
+| `firestore.rules` | Firestore security rules enforcing per-user isolation and schema validation |
+| `firebase-blueprint.json` | Firestore collections & schema blueprint |
 
-## Features by phase
-1. **Ingestion**: page-accurate text, font sizes, metadata, embedded TOC, scanned-PDF detection (`needs_ocr`; `ocr=True` uses Tesseract if installed).
-2. **Tree**: strategy cascade per document: embedded outline -> font heuristics -> LLM outline -> page groups. Document type (paper / notes / report / manual) is auto-classified and shapes prompts and expert rules. Node text is stored per node (own text only); page ranges come from character offsets.
-3. **Search**: compact tree (titles, pages, summaries) goes to the LLM, which returns node IDs. Hallucinated IDs are dropped.
-4. **Answers**: context-only prompting, `(Section, p.X)` citations, "not found" handling, multi-turn follow-ups via query rewriting.
-5. **Advanced**: expert-guided rules (`src/retrieval/expert_rules.py`, or custom rules in the UI), query-type routing (comparison gets more nodes; overview goes to a document summary), and a refinement loop that re-searches when the answer reports missing information.
-6. **Evaluation**: Recall@K, Precision@K, MRR (page-based so tree and vector systems are comparable), LLM-judged correctness and faithfulness, citation accuracy/grounding, latency, tokens/cost, plus a vector baseline.
-7. **UI**: upload several PDFs, pick one, chat, clickable page citations with page preview, summaries per document/section, tree explorer.
+## Evaluating Tree RAG vs. Vector RAG
 
-## Evaluating
-Create `data/evaluation_dataset/my_dataset.json` (schema in `example_dataset.json`: pdf, category, question,
-reference_answer, relevant_pages). Write the gold pages yourself; judging retrieval needs ground truth you trust.
-```python
-from src.evaluation.evaluator import run_evaluation, TreeSystem
-from src.evaluation.vector_baseline import VectorRAG
-run_evaluation("data/evaluation_dataset/my_dataset.json", [TreeSystem(rag), VectorRAG(llm)], judge_llm)
+You can run the 6-step benchmark directly from the **Eval Lab** tab in the UI or via CLI:
+
+```bash
+npm run eval
 ```
-Outputs `evaluation_results/results.csv` and `report.md` (overall, per category, retrieval failures).
-Use the same LLM for both systems, and a judge model different from the answering model where possible. Set `PRICE_IN_PER_M` / `PRICE_OUT_PER_M` in `.env` for the cost column.
 
-## Known limitations
-- Tree quality depends on structure detection; font heuristics can miss headings in slide-style or two-column PDFs (check `structure_source` in the UI's Tree tab).
-- Very large PDFs (400+ nodes) get shorter summaries in the search prompt; beyond a few hundred pages you would add a two-level search.
-- Scanned PDFs need OCR (Tesseract); diagram understanding is not implemented.
-- Token counts come from provider usage metadata when available, else a chars/4 estimate.
-- Published PageIndex accuracy numbers are the vendor's own; measure on your documents.
+Outputs are written to:
+- `evaluation_results/results.csv`
+- `evaluation_results/report.md`
 
-## Security
-Keep keys in `.env` / Colab Secrets / HF Spaces secrets. `.gitignore` excludes `.env`, `storage/`, and PDFs outside `data/sample_pdfs/`.
+Run summaries are also persisted per user in Firestore when triggered from the UI.
 
-## Deploy to Hugging Face Spaces
-Create a Streamlit Space, push this repo, set `GEMINI_API_KEY` (or `HF_TOKEN`) as a Space secret, and set the app file to `app/streamlit_app.py`.
+## Deploying to Render
+
+1. Push this repository to GitHub (keep `firebase-applet-config.json` committed; do **not** commit `.env` or `node_modules/`).
+2. Create a new **Web Service** on [Render](https://dashboard.render.com) connected to your repo:
+   - **Runtime:** `Node`
+   - **Build Command:** `npm install && npm run build`
+   - **Start Command:** `npm start`
+3. Add Environment Variables in Render:
+   - `GEMINI_API_KEY` = your Gemini API key
+   - `NODE_ENV` = `production`
+4. After deployment, copy your `*.onrender.com` domain and add it under **Firebase Console → Authentication → Settings → Authorized domains** so Google Sign-In works on your live URL.
+
+## Security Notes
+
+- `GEMINI_API_KEY` stays exclusively on the Node.js server; the browser never receives or stores model keys.
+- All `/api/documents/*`, `/api/sample-pdfs`, and `/api/evaluation/*` endpoints require a verified Firebase ID token (`Authorization: Bearer <token>`).
+- Review `firestore.rules` before broad production sharing to verify all access constraints match your deployment policy.

@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile for an authenticated DocuMind workspace owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "SavedDocument": {
+      "title": "SavedDocument",
+      "description": "Metadata for an indexed PDF document owned by a user.",
+      "type": "object",
+      "properties": {
+        "doc_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "doc_name": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "doc_type": {
+          "type": "string",
+          "enum": ["research_paper", "academic_notes", "report", "manual", "other"],
+          "maxLength": 32
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "num_pages": {
+          "type": "number"
+        },
+        "n_nodes": {
+          "type": "number"
+        },
+        "structure_source": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "custom_rules": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "doc_id",
+        "ownerId",
+        "doc_name",
+        "doc_type",
+        "num_pages",
+        "n_nodes",
+        "structure_source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TreeNodeDoc": {
+      "title": "TreeNodeDoc",
+      "description": "Hierarchical document section node persisted under a saved document.",
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "doc_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parent_id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "order": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "level": {
+          "type": "number"
+        },
+        "start_page": {
+          "type": "number"
+        },
+        "end_page": {
+          "type": "number"
+        },
+        "text_start_page": {
+          "type": "number"
+        },
+        "text_end_page": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "node_id",
+        "doc_id",
+        "ownerId",
+        "parent_id",
+        "order",
+        "title",
+        "level",
+        "start_page",
+        "end_page",
+        "text_start_page",
+        "text_end_page",
+        "summary",
+        "text",
+        "createdAt"
+      ]
+    },
+    "DocumentPageDoc": {
+      "title": "DocumentPageDoc",
+      "description": "Extracted text per page for resilient page previews across restarts.",
+      "type": "object",
+      "properties": {
+        "page_num": {
+          "type": "number"
+        },
+        "doc_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["page_num", "doc_id", "ownerId", "text", "createdAt"]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "Saved user or assistant chat message for a specific PDF document.",
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "doc_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "maxLength": 16
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "sources": {
+          "type": "array"
+        },
+        "meta": {
+          "type": "object"
+        },
+        "seq": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["message_id", "doc_id", "ownerId", "role", "content", "seq", "createdAt"]
+    },
+    "EvalRunDoc": {
+      "title": "EvalRunDoc",
+      "description": "Saved Tree RAG vs Vector RAG benchmark summary for a user.",
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "k": {
+          "type": "number"
+        },
+        "question_count": {
+          "type": "number"
+        },
+        "tree_recall": {
+          "type": "number"
+        },
+        "vector_recall": {
+          "type": "number"
+        },
+        "tree_correctness": {
+          "type": "number"
+        },
+        "vector_correctness": {
+          "type": "number"
+        },
+        "tree_faithfulness": {
+          "type": "number"
+        },
+        "vector_faithfulness": {
+          "type": "number"
+        },
+        "report_md": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "run_id",
+        "ownerId",
+        "k",
+        "question_count",
+        "tree_recall",
+        "vector_recall",
+        "report_md",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/SavedDocument" },
+      "description": "User's saved PDF document metadata."
+    },
+    "/users/{userId}/documents/{docId}/nodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/TreeNodeDoc" },
+      "description": "Hierarchical section nodes for a saved PDF."
+    },
+    "/users/{userId}/documents/{docId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/DocumentPageDoc" },
+      "description": "Per-page extracted text for resilient page preview."
+    },
+    "/users/{userId}/documents/{docId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Persisted chat conversation history for a saved PDF."
+    },
+    "/users/{userId}/eval_runs/{runId}": {
+      "schema": { "$ref": "#/entities/EvalRunDoc" },
+      "description": "Saved Tree RAG vs Vector RAG evaluation run summaries."
+    }
+  }
+}
